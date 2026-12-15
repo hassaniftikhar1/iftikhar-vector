@@ -18,7 +18,7 @@ from .portfolio import ledger
 from .providers import Finnhub, ProviderError, QuoteStream, Sec, ollama_chat, local_models, yahoo_history
 from .alpaca import Alpaca, AlpacaStream
 from .store import Store, symbol
-from .local_config import save_alpaca, validate_alpaca
+from .local_config import load_local_env, save_alpaca, validate_alpaca
 
 ROOT=Path(__file__).resolve().parents[2]
 ORIGINS={"http://127.0.0.1:5173","http://localhost:5173","http://127.0.0.1:8000","http://localhost:8000"}
@@ -554,4 +554,5 @@ def create_app(db_path=None, mode=None, token=None, sec_agent=None, env_path=Non
     return app
 
 
+load_local_env()
 app=create_app()
