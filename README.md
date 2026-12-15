@@ -4,6 +4,8 @@ A local-first investment research terminal for Hassan Iftikhar. Explore US equit
 
 ## Run locally
 
+On macOS, download or clone the `feature/local-research-terminal` branch, then double-click `Start Iftikhar Vector.command`. It installs the local dependencies, starts both services and opens the terminal. Python 3.11+ and Node.js 20.19+ must already be installed. If macOS blocks the downloaded script, review it and run `bash "Start Iftikhar Vector.command"` from the repository folder in Terminal. Keep the launcher window open while using the app.
+
 Requirements are Python 3.11+ and Node.js 20.19+ or 22+. No API key is needed for the synthetic demo.
 
 In the repository root, on macOS or Linux
