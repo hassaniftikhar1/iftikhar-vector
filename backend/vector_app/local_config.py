@@ -4,6 +4,14 @@ import re
 import tempfile
 from pathlib import Path
 
+from dotenv import load_dotenv
+
+
+def load_local_env(path=None):
+    """Load private local settings without overriding shell-provided values."""
+    location = Path(path) if path is not None else Path(__file__).resolve().parents[1] / ".env"
+    load_dotenv(dotenv_path=location, override=False, interpolate=False)
+
 
 def validate_alpaca(key, secret):
     if not all(re.fullmatch(r"[A-Za-z0-9._-]{8,256}", value) for value in (key,secret)):

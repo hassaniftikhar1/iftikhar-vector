@@ -5,6 +5,7 @@ import json
 import os
 
 from .alpaca import Alpaca, AlpacaStream
+from .local_config import load_local_env
 from .providers import ProviderError
 from .store import symbol
 
@@ -46,6 +47,7 @@ async def check(args):
 
 
 def main():
+    load_local_env()
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("symbol",nargs="?",default="AAPL")
     parser.add_argument("--history",action="store_true",help="also request historical IEX bars")
