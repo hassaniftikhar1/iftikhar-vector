@@ -215,3 +215,10 @@ textarea { min-height:100px; resize:vertical; }
 .setup-steps strong { font-size:13px; }
 .feed-check { border-top:1px solid var(--line); margin-top:16px; padding-top:14px; }
 @media(max-width:700px) { .launch-card { flex-wrap:wrap; } .launch-card .button { margin-left:0; } .setup-steps { grid-template-columns:1fr; } }
+
+.preview-nav { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:22px; }
+.preview-select { display:flex; align-items:center; gap:10px; flex:1; min-width:0; text-align:left; background:none; border:0; padding:0; }
+.preview-select:hover .watch-name strong { color:var(--accent); }
+.preview-sidebar + .workspace .watch-row .watch-price { margin-left:auto; }
+@media(min-width:851px) { .preview-nav { display:none; } }
+@media(max-width:850px) { .preview-sidebar { display:none; } }

@@ -82,3 +82,9 @@ For browser checks, install Playwright Chromium with `npx playwright install chr
 - [Copilot instructions](.github/copilot-instructions.md)
 
 Original code is MIT licensed. Third-party dependencies and data retain their own licences and terms.
+
+## Public interface preview
+
+The optional GitHub Pages preview runs entirely in the browser with synthetic examples. It has no live market data, private portfolio backend, or credential entry. Watchlist edits are stored in the browser. The full terminal and live Alpaca connection still run locally as described above.
+
+The Pages workflow builds the preview from this branch. Enable **Settings → Pages → Build and deployment → GitHub Actions** once in the repository. The deployment URL appears in the workflow run. See [GitHub's publishing instructions](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site).
