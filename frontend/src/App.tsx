@@ -67,6 +67,8 @@ export default function App() {
       </header>
       <main className="content">
         {status.error&&<Notice kind="error">Backend unavailable. Start the local FastAPI service on port 8000. {status.error}</Notice>}
+        {status.data?.mode==="live"&&!status.data.market_configured&&<Notice kind="error">Configure the selected market provider in backend/.env and restart the backend.</Notice>}
+        {status.data?.selection_error&&<Notice kind="error">Saved watchlist and alerts exceed the provider limit. Edit the watchlist or remove alerts to resume streaming.</Notice>}
         {socketError&&<Notice kind="error">{socketError}</Notice>}
         {status.data?.mode==="demo"&&<div className="demo-banner"><Icon name="shield" size={16}/><span>Demo workspace · Prices and financials are simulated. Configure a data provider in Settings for live research.</span><button onClick={()=>go("settings")}>Settings <Icon name="chevron" size={13}/></button></div>}
         {page==="overview"&&<Overview watch={watch} names={nameMap} company={activeCompany} screen={screen.data} portfolio={portfolio.data} selected={selected}
@@ -77,7 +79,7 @@ export default function App() {
           universe={universe.data||[]} company={activeCompany} companyError={company.error} status={status.data} portfolio={portfolio.data} refresh={refresh} open={openCompany}/>}
       </main>
     </div>
-    {modal&&<SearchModal mode={modal} universe={universe.data||[]} watch={watch} close={()=>setModal(null)}
+    {modal&&<SearchModal mode={modal} limit={status.data?.watchlist_limit||50} universe={universe.data||[]} watch={watch} close={()=>setModal(null)}
       open={openCompany} saved={q=>{setWatch(q);refresh();setModal(null);}}/>}
   </div>;
 }
@@ -186,15 +188,15 @@ function Screener({rows,error,open,reload}:{rows:ScreenRow[]|null;error:string;o
     </Panel></>;
 }
 
-function SearchModal({mode,universe,watch,close,open,saved}:{mode:"watch"|"search";universe:Security[];watch:Quote[];close:()=>void;open:(s:string)=>void;saved:(q:Quote[])=>void}) {
+function SearchModal({mode,limit,universe,watch,close,open,saved}:{mode:"watch"|"search";limit:number;universe:Security[];watch:Quote[];close:()=>void;open:(s:string)=>void;saved:(q:Quote[])=>void}) {
   const [query,setQuery]=useState("");
   const [selected,setSelected]=useState(watch.map(q=>q.symbol));
   const action=useAction();
   const rows=universe.filter(s=>`${s.symbol} ${s.name} ${s.sector}`.toLowerCase().includes(query.toLowerCase())).slice(0,100);
   useEffect(()=>{const f=(e:KeyboardEvent)=>{if(e.key==="Escape")close();};addEventListener("keydown",f);return()=>removeEventListener("keydown",f);},[close]);
-  function toggle(s:string){setSelected(v=>v.includes(s)?v.filter(x=>x!==s):v.length<50?[...v,s]:v);}
+  function toggle(s:string){setSelected(v=>v.includes(s)?v.filter(x=>x!==s):v.length<limit?[...v,s]:v);}
   return <div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)close();}}><section className="modal" role="dialog" aria-modal="true" aria-label={mode==="watch"?"Manage watchlist":"Find company"}>
-    <div className="panel-head"><div><h2>{mode==="watch"?"Manage watchlist":"Find a company"}</h2><p>{mode==="watch"?`${selected.length} of 50 selected`:"Search the current universe"}</p></div><Button variant="ghost" onClick={close}><Icon name="close"/></Button></div>
+    <div className="panel-head"><div><h2>{mode==="watch"?"Manage watchlist":"Find a company"}</h2><p>{mode==="watch"?`${selected.length} of ${limit} selected · alerts share this limit`:"Search the current universe"}</p></div><Button variant="ghost" onClick={close}><Icon name="close"/></Button></div>
     <input autoFocus className="modal-search" placeholder="Search ticker or company…" value={query} onChange={e=>setQuery(e.target.value)}/>
     <div className="modal-list">{rows.map(s=><button key={s.symbol} className="search-result" onClick={()=>mode==="watch"?toggle(s.symbol):open(s.symbol)}>
       <SecurityMark symbol={s.symbol}/><span><strong>{s.symbol}</strong><small>{s.name} · {s.sector}</small></span>

@@ -15,6 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from . import analytics, research
 from .portfolio import ledger
 from .providers import Finnhub, ProviderError, QuoteStream, Sec, ollama_chat, local_models, yahoo_history
+from .alpaca import Alpaca, AlpacaStream
 from .store import Store, symbol
 
 ROOT=Path(__file__).resolve().parents[2]
@@ -98,10 +99,16 @@ class Chat(Input):
 def create_app(db_path=None, mode=None, token=None, sec_agent=None):
     store=Store(db_path or (os.environ.get("VECTOR_DB") or str(ROOT/"data/local/vector.sqlite")))
     token=os.environ.get("FINNHUB_TOKEN","") if token is None else token
-    mode=mode or os.environ.get("VECTOR_MODE","live" if token else "demo")
+    provider_name=os.environ.get("VECTOR_PROVIDER","finnhub").lower()
+    if provider_name not in ("finnhub","alpaca"):
+        raise ValueError("VECTOR_PROVIDER must be finnhub or alpaca")
+    alpaca=Alpaca(os.environ.get("ALPACA_API_KEY_ID",""),os.environ.get("ALPACA_API_SECRET_KEY",""))
+    mode=mode or os.environ.get("VECTOR_MODE","live" if (alpaca.token if provider_name=="alpaca" else token) else "demo")
     if mode not in ("demo","live"):
         raise ValueError("VECTOR_MODE must be demo or live")
     fin=Finnhub(token if mode=="live" else "")
+    market=alpaca if provider_name=="alpaca" else fin
+    limit=market.limit
     sec=Sec(os.environ.get("SEC_USER_AGENT","") if sec_agent is None else sec_agent)
     quotes={}
     rules={}
@@ -132,25 +139,25 @@ def create_app(db_path=None, mode=None, token=None, sec_agent=None):
         if quote(ticker).get("mode")=="live":
             evaluate(ticker,q["price"])
 
-    stream=QuoteStream(fin,on_trade)
+    stream=AlpacaStream(market,on_trade) if provider_name=="alpaca" else QuoteStream(market,on_trade)
 
     def watchlist():
         return store.setting("watchlist",["AAPL","MSFT","NVDA","AMZN"])
 
     def sync_stream():
         selected=set(watchlist()) | set(rules)
-        if len(selected)>50:
-            raise ValueError("Watchlist and active alerts together may use at most 50 symbols")
+        if len(selected)>limit:
+            raise ValueError(f"Watchlist and active alerts together may use at most {limit} symbols")
         stream.set_symbols(selected)
         return selected
 
     async def snapshots(selected):
-        if mode!="live" or not token:
+        if mode!="live" or not market.token:
             return
         holdings={p["symbol"] for p in ledger(store.transactions())["positions"]}
         for ticker in sorted(set(selected)|holdings):
             try:
-                q=await fin.quote(ticker)
+                q=await market.quote(ticker)
                 if q.get("price"):
                     old=quotes.get(ticker,{})
                     if old.get("event_time") and (not q.get("event_time") or old["event_time"]>q["event_time"]):
@@ -172,13 +179,19 @@ def create_app(db_path=None, mode=None, token=None, sec_agent=None):
     @asynccontextmanager
     async def lifespan(app):
         load_rules()
-        selected=sync_stream()
-        stream.start()
+        try:
+            selected=sync_stream()
+        except ValueError:
+            # Keep the UI available so an oversized saved selection can be edited.
+            stream.set_symbols(set())
+            selected=set()
+        if mode=="live":
+            stream.start()
         schedule_snapshots(selected)
         async def refresh_periodically():
             while True:
                 await asyncio.sleep(300)
-                await snapshots(set(watchlist())|set(rules))
+                await snapshots(stream.symbols)
         periodic=asyncio.create_task(refresh_periodically())
         yield
         periodic.cancel()
@@ -275,7 +288,9 @@ def create_app(db_path=None, mode=None, token=None, sec_agent=None):
         return {"mode":mode,"connection":stream.state if mode=="live" else "demo",
             "finnhub_configured":bool(token),"sec_configured":bool(sec.agent),
             "yfinance_enabled":os.environ.get("YFINANCE_ENABLED","")=="1",
-            "watchlist_limit":50,"universe_count":len(store.universe())}
+            "market_provider":market.source,"market_configured":bool(market.token),
+            "selection_error":len(set(watchlist())|set(rules))>limit,
+            "watchlist_limit":limit,"universe_count":len(store.universe())}
 
     @app.get("/api/v1/symbols")
     async def symbols(q: str=""):
@@ -288,8 +303,8 @@ def create_app(db_path=None, mode=None, token=None, sec_agent=None):
     @app.put("/api/v1/watchlist")
     async def put_watchlist(body:Watchlist):
         items=list(dict.fromkeys(symbol(s) for s in body.symbols))
-        if len(set(items)|set(rules))>50:
-            raise ValueError("Watchlist and active alerts together may use at most 50 symbols")
+        if len(set(items)|set(rules))>limit:
+            raise ValueError(f"Watchlist and active alerts together may use at most {limit} symbols")
         store.set_setting("watchlist",items)
         selected=sync_stream()
         schedule_snapshots(selected)
@@ -376,7 +391,7 @@ def create_app(db_path=None, mode=None, token=None, sec_agent=None):
     @app.post("/api/v1/alerts")
     async def add_alert(body:Alert):
         ticker=symbol(body.symbol)
-        if len(set(watchlist())|set(rules)|{ticker})>50:
+        if len(set(watchlist())|set(rules)|{ticker})>limit:
             raise ValueError("Subscription limit reached")
         with store.connect() as db:
             db.execute("INSERT INTO alerts(symbol,direction,threshold) VALUES(?,?,?)",(ticker,body.direction,body.threshold))
@@ -395,7 +410,7 @@ def create_app(db_path=None, mode=None, token=None, sec_agent=None):
         if not row:
             raise HTTPException(404,"Alert not found")
         ticker=row[0]["symbol"]
-        if len(set(watchlist())|set(rules)|{ticker})>50:
+        if len(set(watchlist())|set(rules)|{ticker})>limit:
             raise ValueError("Subscription limit reached")
         with store.connect() as db:
             db.execute("UPDATE alerts SET triggered=0,triggered_at=NULL,active=1 WHERE id=?",(aid,))
@@ -466,6 +481,13 @@ def create_app(db_path=None, mode=None, token=None, sec_agent=None):
         ticker=symbol(ticker)
         content=await yahoo_history(ticker)
         count=store.import_bars(ticker,content,"split-adjusted","Yahoo Finance via yfinance (personal research)")
+        return {"count":count}
+
+    @app.post("/api/v1/history/{ticker}/alpaca")
+    async def fetch_alpaca_history(ticker:str):
+        ticker=symbol(ticker)
+        content=await alpaca.history(ticker)
+        count=store.import_bars(ticker,content,"split-adjusted","Alpaca IEX (split-adjusted)")
         return {"count":count}
 
     return app

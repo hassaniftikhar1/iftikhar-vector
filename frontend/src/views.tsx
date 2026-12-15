@@ -288,9 +288,15 @@ function Settings({status,refresh}:{status:Status|null;refresh:()=>void}) {
       {csv,source:formStr(d,"source"),as_of:formStr(d,"as_of")});},r=>{setResult(`Imported ${r.count} rows.`);refresh();});
   }
   return <><Panel title="Data providers" subtitle="Configuration stays on your computer"><div className="data-grid">
-    <Data label="Market mode" value={status?.mode||"Unknown"}/><Data label="Finnhub token" value={status?.finnhub_configured?"Configured":"Missing"}/>
+    <Data label="Market mode" value={status?.mode||"Unknown"}/><Data label="Market provider" value={status?.market_provider||"Unknown"}/>
+    <Data label="Market credentials" value={status?.market_configured?"Configured":"Missing"}/><Data label="Finnhub news token" value={status?.finnhub_configured?"Configured":"Missing"}/>
     <Data label="SEC user agent" value={status?.sec_configured?"Configured":"Missing"}/><Data label="Universe records" value={status?.universe_count||0}/>
-  </div><Notice>Copy backend/.env.example to backend/.env. Set FINNHUB_TOKEN for eligible personal live use and SEC_USER_AGENT to an application name and contact email. Restart the backend after changes. Never commit the file.</Notice></Panel>
+  </div><Notice>Set VECTOR_MODE=live and VECTOR_PROVIDER=alpaca with your Alpaca key ID and secret, or select finnhub with FINNHUB_TOKEN, in backend/.env. Set SEC_USER_AGENT for SEC access. Restart after changes. Never commit the file.</Notice></Panel>
+    {status?.market_provider==="Alpaca IEX"&&<Panel title="Alpaca IEX history" subtitle="Five years of available daily bars, split-adjusted">
+      <form className="toolbar" onSubmit={e=>{e.preventDefault();const d=new FormData(e.currentTarget);a.run(()=>api<{count:number}>(`/history/${encodeURIComponent(formStr(d,"ticker").toUpperCase())}/alpaca`,"POST"),r=>{setResult(`Imported ${r.count} rows.`);refresh();});}}>
+        <Field label="Ticker"><input name="ticker" required maxLength={12} placeholder="AAPL"/></Field>
+        <Button type="submit" disabled={a.busy||!status.market_configured}>Fetch IEX history</Button></form>
+      <Notice>This replaces the ticker's local history. IEX covers one exchange and can have gaps. Current sessions are excluded.</Notice></Panel>}
     <div className="two-col"><Panel title="Import price history" subtitle="CSV columns · date, close, optional volume">
       <form className="stack-form" onSubmit={e=>importFile(e,"history")}><Field label="Ticker"><input name="symbol" required placeholder="AAPL"/></Field>
         <Field label="Source and provenance"><input name="source" required placeholder="My licensed export"/></Field>

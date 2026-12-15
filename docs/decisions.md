@@ -31,3 +31,7 @@ The terminal includes deterministic technical measures, transparent factor score
 ## Copilot cost control
 
 Keep Copilot instructions and review tasks in the repository. Do not start a paid coding agent or review without checking the account's allowance and spending controls. GitHub documents [code review eligibility](https://docs.github.com/en/copilot/concepts/agent-capabilities/agent-powered-workflows-and-operations/code-review) and [individual billing](https://docs.github.com/en/copilot/concepts/billing-and-usage/individuals/billing).
+
+## Alpaca IEX option
+
+Add a documented free Basic IEX market-data adapter with a 30-symbol limit, read-only snapshot and history endpoints, and one authenticated stream. Use explicit IEX labels. Google Finance pages do not establish an API entitlement. A local connectivity check requires the user's private Alpaca credentials.

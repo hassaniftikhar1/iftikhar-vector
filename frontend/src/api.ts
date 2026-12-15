@@ -15,7 +15,7 @@ export type Company = Security & {
 export type ScreenRow = Omit<Company, "history" | "facts"> & {
   score: number | null; coverage: number; score_parts: Metrics; comparison: string;
 };
-export type Status = { mode: "demo" | "live"; connection: string; finnhub_configured: boolean; sec_configured: boolean; yfinance_enabled?: boolean; watchlist_limit: number; universe_count: number };
+export type Status = { mode: "demo" | "live"; connection: string; finnhub_configured: boolean; sec_configured: boolean; yfinance_enabled?: boolean; watchlist_limit: number; universe_count: number; market_provider?: string; market_configured?: boolean; selection_error?: boolean };
 export type Position = { symbol: string; quantity: number; cost: number; average_cost: number; quote: Quote; market_value: number | null; unrealised: number | null };
 export type Transaction = { id: number; day: string; kind: string; symbol: string; quantity: number; price: number; amount: number; fee: number };
 export type Portfolio = { cash: number; contributions: number; realised: number; dividends: number; positions: Position[]; transactions: Transaction[]; total: number | null; profit: number | null; market_value: number | null; risk?: {metrics: Metrics; symbols: string[]; correlation: (number|null)[][]; observations: number; method: string} | null };

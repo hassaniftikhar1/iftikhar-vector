@@ -18,7 +18,7 @@ def load_env():
     if path.exists():
         for line in path.read_text().splitlines():
             key, sep, value = line.partition("=")
-            if sep and key.strip() in {"FINNHUB_TOKEN","SEC_USER_AGENT","VECTOR_DB","VECTOR_MODE","YFINANCE_ENABLED"}:
+            if sep and key.strip() in {"FINNHUB_TOKEN","SEC_USER_AGENT","VECTOR_DB","VECTOR_MODE","YFINANCE_ENABLED","VECTOR_PROVIDER","ALPACA_API_KEY_ID","ALPACA_API_SECRET_KEY"}:
                 os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
 
 
@@ -42,6 +42,9 @@ class RateGate:
 
 
 class Finnhub:
+    limit=50
+    source="Finnhub"
+
     def __init__(self, token):
         self.token = token
         self.gate = RateGate(1.1)

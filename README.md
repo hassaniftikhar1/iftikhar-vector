@@ -26,13 +26,27 @@ npm run dev
 
 Open [the local terminal](http://127.0.0.1:5173). On Windows, use `py -m venv .venv`, `.venv\\Scripts\\Activate.ps1`, and `Copy-Item backend/.env.example backend/.env`. The remaining commands are the same with `python` in place of `python3`.
 
-## Live data
+## Live data with Alpaca IEX
 
-1. Check [data sources](docs/data-sources.md) and your eligibility for Finnhub personal use.
-2. Set `FINNHUB_TOKEN` and `VECTOR_MODE=live` in the local `backend/.env`, then restart the backend. A single upstream stream serves the selected watchlist and active alerts, within the 50-symbol cap. Quote snapshots for other holdings are rate limited.
-3. For SEC facts and filings, set `SEC_USER_AGENT` to an application name and your contact email. Restart the backend. Fetch facts or filings from their respective pages.
-4. In Settings, import a permitted, dated universe CSV with `symbol,name,sector` columns. The included 12-name sample is illustrative and does not establish current S&P 500 membership.
-5. Import daily history with `date,close` and optional `volume,open,high,low` columns. Select the adjustment policy and name the source. OHLC fields must be complete and consistent. Dates use YYYY-MM-DD. Import replaces history for that ticker.
+Alpaca Basic provides a free IEX feed with up to 30 streamed symbols. It covers one exchange, so prices and volume can differ from consolidated US market data. The free account and API key are required. See the [market-data plan](https://docs.alpaca.markets/us/docs/about-market-data-api) and [account setup](https://docs.alpaca.markets/us/docs/getting-started-with-alpaca-market-data). Review your data agreement before use. The application has no order endpoints.
+
+1. Create a free [Alpaca paper account](https://app.alpaca.markets/) and generate API keys. No paid plan is needed for IEX Basic.
+2. Copy `backend/.env.example` to `backend/.env` if needed. Set `VECTOR_MODE=live`, `VECTOR_PROVIDER=alpaca`, `ALPACA_API_KEY_ID` and `ALPACA_API_SECRET_KEY`. Keep both keys private.
+3. Restart the backend. The watchlist displays the feed and quote timestamps. Alerts share the 30-symbol limit.
+4. To check the actual account and feed from the repository root, run
+
+```bash
+cd backend
+python -m vector_app.check_market AAPL --history --stream-seconds 20
+```
+
+Stop the terminal's backend before running the stream check so it does not compete for the account's WebSocket connection. This read-only check prints a snapshot, available daily history and a trade if one arrives. No trade during the window can occur outside market hours or for an inactive symbol. Exit code 2 means no trade arrived. A successful snapshot alone does not establish a live stream.
+
+In Settings, fetch up to five years of available IEX daily bars for a ticker. This replaces its local history and uses split adjustment, excluding the current session. IEX history can have gaps. Alternatively set `VECTOR_PROVIDER=finnhub` and `FINNHUB_TOKEN` for the Finnhub adapter, subject to eligibility and its 50-symbol cap. Finnhub company news requires its own token.
+
+For SEC facts and filings, set `SEC_USER_AGENT` to an application name and your contact email. Restart the backend. Fetch facts or filings from their respective pages.
+
+In Settings, import a permitted, dated universe CSV with `symbol,name,sector` columns. The included 12-name sample is illustrative and does not establish current S&P 500 membership. Import daily history with `date,close` and optional `volume,open,high,low` columns. Select the adjustment policy and name the source. OHLC fields must be complete and consistent. Dates use YYYY-MM-DD. Import replaces history for that ticker.
 
 The optional unofficial Yahoo adapter requires reviewing its terms, installing `backend/requirements-research.txt`, and setting `YFINANCE_ENABLED=1`. Its Settings action replaces the selected ticker's local history. No third-party data is bundled.
 
