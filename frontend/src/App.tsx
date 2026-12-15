@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { api, change, errorText, money, number, pct, tone, type Company, type Portfolio, type Quote, type ScreenRow, type Security, type Status } from "./api";
+import { api, publicPreview, change, errorText, money, number, pct, tone, type Company, type Portfolio, type Quote, type ScreenRow, type Security, type Status } from "./api";
 import { Button, Chart, Empty, MetricCard, Notice, Panel, QuoteBadge, QuoteChange, SecurityMark, Tag, useAction, useLoad } from "./components";
 import { Icon, Mark } from "./icons";
 import { ResearchViews } from "./views";
@@ -10,7 +10,9 @@ const groups = [
   {label:"RESEARCH LAB", items:[["news","Market news","news"],["technical","Technical analysis","chart"],["fundamental","Fundamentals","layers"],["valuation","Valuation","value"],["forecast","Forecasts","forecast"],["backtest","Backtesting","flask"],["wealth","Wealth simulator","target"]]},
   {label:"SYSTEM",items:[["alerts","Alerts","bell"],["assistant","Local AI","spark"],["settings","Settings","settings"]]}
 ];
-const allPages=groups.flatMap(g=>g.items);
+const previewPages = new Set(["overview","explorer","screener","company","technical","fundamental","settings"]);
+const visibleGroups=publicPreview ? groups.map(g=>({...g,items:g.items.filter(i=>previewPages.has(i[0]))})).filter(g=>g.items.length) : groups;
+const allPages=visibleGroups.flatMap(g=>g.items);
 const validPage=()=>allPages.some(i=>i[0]===location.hash.slice(1)) ? location.hash.slice(1) : "overview";
 const stamp=(s?:string|null)=>s ? s.length===10 ? s : new Date(s).toLocaleString() : "No timestamp";
 
@@ -32,6 +34,11 @@ export default function App() {
     addEventListener("hashchange",fn); return ()=>removeEventListener("hashchange",fn);
   },[]);
   useEffect(()=>{
+    if(publicPreview) {
+      let active=true;
+      api<Quote[]>("/watchlist").then(q=>{if(active){setWatch(q);setConnection("demo");}}).catch(e=>{if(active)setSocketError(errorText(e));});
+      return ()=>{active=false;};
+    }
     let ws:WebSocket|null=null, timer:ReturnType<typeof setTimeout>|undefined, stopped=false, delay=1000;
     function connect() {
       if(stopped)return;
@@ -44,44 +51,47 @@ export default function App() {
     connect();
     return ()=>{stopped=true;if(timer)clearTimeout(timer);ws?.close();};
   },[]);
-  function go(p:string){setPage(p);location.hash=p;setMenu(false);}
+  function go(p:string){const target=allPages.some(i=>i[0]===p)?p:"company";setPage(target);location.hash=target;setMenu(false);}
   function openCompany(s:string,p="company"){setSelected(s.toUpperCase());setModal(null);go(p);}
   function refresh(){status.reload();universe.reload();company.reload();screen.reload();portfolio.reload();}
   const activeCompany=company.data ? {...company.data, quote:watch.find(q=>q.symbol===company.data?.symbol)||company.data.quote} : null;
   const current=allPages.find(i=>i[0]===page)?.[1]||"Overview";
   const nameMap=useMemo(()=>new Map((universe.data||[]).map(s=>[s.symbol,s])),[universe.data]);
   return <div className="app-shell">
-    <AlertMonitor/>
+    {!publicPreview&&<AlertMonitor/>}
     <aside className={`sidebar ${menu?"open":""}`}>
       <div className="brand"><div className="brand-mark"><Mark/></div><div><strong>Iftikhar Vector</strong><small>RESEARCH TERMINAL</small></div></div>
-      <nav aria-label="Main navigation">{groups.map(g=><div className="nav-group" key={g.label}><div className="nav-label">{g.label}</div>
+      <nav aria-label="Main navigation">{visibleGroups.map(g=><div className="nav-group" key={g.label}><div className="nav-label">{g.label}</div>
         {g.items.map(([id,label,icon])=><button key={id} className={`nav-item ${page===id?"active":""}`} onClick={()=>go(id)}><Icon name={icon}/><span>{label}</span>{page===id&&<i/>}</button>)}
       </div>)}</nav>
-      <div className="sidebar-bottom"><span className="avatar">IV</span><div><strong>Local workspace</strong><small>Private by default</small></div><Icon name="shield" size={17}/></div>
+      <div className="sidebar-bottom"><span className="avatar">IV</span><div><strong>{publicPreview?"Public preview":"Local workspace"}</strong><small>{publicPreview?"Synthetic data":"Private by default"}</small></div><Icon name="shield" size={17}/></div>
     </aside>
     {menu&&<button className="scrim" aria-label="Close navigation" onClick={()=>setMenu(false)}/>}
     <div className="workspace">
       <header className="topbar"><div className="crumb"><button className="mobile-menu" onClick={()=>setMenu(!menu)} aria-label="Open navigation"><Icon name="menu"/></button><span>Workspace</span><Icon name="chevron" size={14}/><strong>{current}</strong></div>
         <div className="top-actions"><button className="search-trigger" onClick={()=>setModal("search")}><Icon name="search" size={17}/><span>Find a company</span></button>
-          <span className={`connection-pill ${connection==="connected"?"connected":""}`}><i/>{status.data?.mode==="demo"?"Demo workspace":connection==="connected"?"Feed connected":connection}</span></div>
+          <span className={`connection-pill ${connection==="connected"?"connected":""}`}><i/>{publicPreview?"Demo only":status.data?.mode==="demo"?"Demo workspace":connection==="connected"?"Feed connected":connection}</span></div>
       </header>
       <main className="content">
         {status.error&&<Notice kind="error">Backend unavailable. Start the local FastAPI service on port 8000. {status.error}</Notice>}
         {status.data?.mode==="live"&&!status.data.market_configured&&<Notice kind="error">Configure the selected market provider in backend/.env and restart the backend.</Notice>}
         {status.data?.selection_error&&<Notice kind="error">Saved watchlist and alerts exceed the provider limit. Edit the watchlist or remove alerts to resume streaming.</Notice>}
         {socketError&&<Notice kind="error">{socketError}</Notice>}
-        {status.data?.mode==="demo"&&<div className="demo-banner"><Icon name="shield" size={16}/><span>Demo workspace · Prices and financials are simulated. Configure a data provider in Settings for live research.</span><button onClick={()=>go("settings")}>Settings <Icon name="chevron" size={13}/></button></div>}
-        {page==="overview"&&status.data?.mode==="demo"&&<section className="launch-card">
+        {status.data?.mode==="demo"&&<div className="demo-banner"><Icon name="shield" size={16}/><span>{publicPreview?"Public preview · All prices and financials are synthetic. Live data requires the local terminal.":"Demo workspace · Prices and financials are simulated. Configure a data provider in Settings for live research."}</span><button onClick={()=>go("settings")}>Settings <Icon name="chevron" size={13}/></button></div>}
+        {!publicPreview&&page==="overview"&&status.data?.mode==="demo"&&<section className="launch-card">
           <div className="launch-icon"><Icon name="pulse" size={23}/></div>
           <div><div className="eyebrow">MARKET CONNECTION</div><h2>Connect your live feed</h2>
             <p>Set up Alpaca IEX locally to stream your watchlist and verify real market data.</p></div>
           <Button onClick={()=>go("settings")}>Set up live data <Icon name="chevron" size={15}/></Button>
         </section>}
+        {publicPreview&&page==="settings"&&<section className="panel"><div className="panel-head"><div><h2>Live market connection</h2><p>Available in the private local terminal</p></div></div>
+          <p className="muted">This public preview uses synthetic data. Run the local application to connect your Alpaca account. Never enter API keys on a public website.</p>
+          <p><a href="https://github.com/hassaniftikhar1/iftikhar-vector#run-locally">Open local setup instructions</a></p></section>}
         {page==="overview"&&<Overview watch={watch} names={nameMap} company={activeCompany} screen={screen.data} portfolio={portfolio.data} selected={selected}
           select={setSelected} open={openCompany} edit={()=>setModal("watch")} go={go} status={status.data} refresh={refresh}/>}
         {page==="explorer"&&<Explorer universe={universe.data||[]} watch={watch} open={openCompany} edit={()=>setModal("watch")}/>}
         {page==="screener"&&<Screener rows={screen.data} error={screen.error} open={openCompany} reload={screen.reload}/>}
-        {!["overview","explorer","screener"].includes(page)&&<ResearchViews key={page} page={page} selected={selected} select={setSelected}
+        {!(publicPreview&&page==="settings")&&!["overview","explorer","screener"].includes(page)&&<ResearchViews key={page} page={page} selected={selected} select={setSelected}
           universe={universe.data||[]} company={activeCompany} companyError={company.error} status={status.data} portfolio={portfolio.data} refresh={refresh} open={openCompany}/>}
       </main>
     </div>
@@ -129,7 +139,7 @@ function Overview({watch,names,company,screen,portfolio,selected,select,open,edi
   const shown=bars.slice(-n);
   const leaders=(screen||[]).filter(r=>r.score!=null).slice(0,5);
   return <>
-    <div className="page-title"><div><div className="eyebrow"><span className="eyeline"/> INVESTMENT WORKSPACE</div><h1>Market overview</h1><p>Your local view of markets, research signals and portfolio exposure.</p></div>
+    <div className="page-title"><div><div className="eyebrow"><span className="eyeline"/> INVESTMENT WORKSPACE</div><h1>Market overview</h1><p>Explore markets, research signals and portfolio exposure.</p></div>
       <Button variant="secondary" onClick={edit}><Icon name="plus" size={16}/> Edit watchlist</Button></div>
     <div className="metrics-grid">
       <MetricCard label="Watchlist" value={watch.length} detail="Selected securities" icon="pulse"/>

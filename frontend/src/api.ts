@@ -22,7 +22,13 @@ export type Portfolio = { cash: number; contributions: number; realised: number;
 export type Alert = { id: number; symbol: string; direction: "above" | "below"; threshold: number; triggered: number; triggered_at: string | null };
 export type News = { title: string; url: string; source: string; time: string; symbol: string };
 
+export const publicPreview = import.meta.env.VITE_VECTOR_PREVIEW === "true";
+
 export async function api<T>(path: string, method = "GET", body?: unknown): Promise<T> {
+  if (publicPreview) {
+    const { previewApi } = await import("./preview-api");
+    return previewApi(path, method, body) as T;
+  }
   const response = await fetch("/api/v1" + path, {
     method, headers: body === undefined ? undefined : { "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body)

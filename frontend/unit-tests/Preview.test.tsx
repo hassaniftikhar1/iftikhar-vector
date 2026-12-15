@@ -1,21 +1,18 @@
-import { afterEach, expect, test } from "vitest";
-import { cleanup, render, screen, fireEvent } from "@testing-library/react";
-import Preview from "../src/Preview";
+import { expect, test } from "vitest";
+import { previewApi } from "../src/preview-api";
 
-afterEach(()=>{ cleanup(); localStorage.clear(); });
-test("preview labels synthetic data and saves watchlist edits", ()=>{
-  render(<Preview/>);
-  expect(screen.getByText(/All prices and changes are synthetic/)).toBeTruthy();
-  fireEvent.click(screen.getByRole("button",{name:"Open explorer"}));
-  fireEvent.change(screen.getByPlaceholderText("Ticker or company"),{target:{value:"Visa"}});
-  expect(screen.getByText("Visa")).toBeTruthy();
-  fireEvent.click(screen.getByRole("button",{name:"Add"}));
-  expect(JSON.parse(localStorage.getItem("iftikhar-vector-preview-watchlist-v1")||"[]")).toContain("V");
+test("public preview uses labelled synthetic data and supports sample watchlists", ()=>{
+  const status=previewApi("/status") as {mode:string;market_configured:boolean};
+  expect(status.mode).toBe("demo");
+  expect(status.market_configured).toBe(false);
+  const c=previewApi("/company/AAPL") as {quote:{mode:string;source:string};history:unknown[]};
+  expect(c.quote.mode).toBe("demo");
+  expect(c.quote.source).toBe("Synthetic demo");
+  expect(c.history.length).toBeGreaterThan(200);
+  expect(previewApi("/watchlist","PUT",{symbols:["AAPL","JPM"]})).toHaveLength(2);
+  expect(()=>previewApi("/watchlist","PUT",{symbols:["INVALID"]})).toThrow();
 });
-test("public settings never requests credentials", ()=>{
-  render(<Preview/>);
-  const buttons=screen.getAllByRole("button",{name:"Settings"});
-  fireEvent.click(buttons[0]);
-  expect(screen.getByText("Connect live market data")).toBeTruthy();
-  expect(screen.queryByLabelText(/secret key/i)).toBeNull();
+test("public preview refuses credentials and private writes", ()=>{
+  expect(()=>previewApi("/settings/alpaca","POST",{key_id:"test",secret_key:"test"})).toThrow();
+  expect(()=>previewApi("/portfolio/transactions","POST",{})).toThrow();
 });
