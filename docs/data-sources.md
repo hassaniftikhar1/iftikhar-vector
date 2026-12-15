@@ -19,3 +19,10 @@ Reviewed 15 December 2026 using public documentation. Recheck terms and account 
 - Store only permitted news metadata and original links. Check each feed's terms before use.
 - Verify historical-data entitlements independently of streaming. Record splits, dividend adjustment policy and data availability.
 - Review licensing before publishing any dataset. A public code licence does not grant market-data rights.
+
+## Additional implementation notes
+
+- The optional [yfinance client](https://github.com/ranaroussi/yfinance) is disabled by default. It requests up to five years on demand, subject to Yahoo's availability and terms. It has no guaranteed service level. Review the upstream terms before enabling.
+- [Ollama API](https://docs.ollama.com/api/introduction) is optional. The application connects to a loopback server and lists installed local models. Model licences and hardware requirements vary. The app does not download models.
+- Local CSV imports are treated as USD. Supply only data with appropriate rights, and record its source and adjustment policy. The UI does not currently support other currencies.
+- The initial dependency licences were checked from installed package metadata. FastAPI and React use MIT, Uvicorn, HTTPX and websockets use BSD-3-Clause, and TypeScript and Playwright use Apache-2.0. Vite, Vitest and the testing libraries use MIT. Review transitive dependencies when updating lockfiles.
