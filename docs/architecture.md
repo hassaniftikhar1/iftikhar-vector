@@ -1,42 +1,23 @@
 # Architecture
 
-## Scope
-
-Iftikhar Vector runs as a single-user application on the local computer. Milestone 1 delivers a searchable universe and a configurable live US-stock watchlist. The public repository contains code and documentation. Provider credentials and personal records stay local.
-
-## Components
+Iftikhar Vector runs on the user's computer. GitHub stores source and documentation. The local browser talks to FastAPI through Vite's loopback proxy. SQLite stores settings, imported history, universe membership, filing facts, transactions and alerts.
 
 | Component | Responsibility |
 | --- | --- |
-| React, TypeScript and Vite | Search, watchlist, quote display and connection status |
-| FastAPI | Local REST endpoints, browser WebSocket and provider lifecycle |
-| Market-data adapter | Normalize provider quotes and trades, enforce entitlements, reconnect and report errors |
-| SQLite | Local watchlist and settings, with portfolio records added later |
-| Universe import | Validate a user-supplied constituent list with source and as-of date |
+| React and TypeScript | Navigation, charts, research views, forms and source labels |
+| FastAPI | Validated local REST routes and browser quote WebSocket |
+| Provider adapters | Alpaca IEX and Finnhub quotes, Finnhub news, SEC EDGAR, optional history adapters, local Ollama |
+| SQLite | Local records and provenance, with no hosted database |
+| Calculation modules | Deterministic indicators, scores, FIFO ledger, risk and scenarios |
 
-Use one upstream Finnhub WebSocket per API key. The backend distributes normalized updates to local clients. Enforce the verified symbol limit on the union of active subscriptions. Track subscriptions and replay them after reconnecting with bounded exponential backoff and jitter.
+## Data flow
 
-## Proposed local interface
+A single selected-provider WebSocket receives trades for the union of the watchlist and armed alerts. Alpaca IEX is capped at 30 symbols and Finnhub at 50. Alpaca authentication is confirmed before marking the stream connected. The backend normalizes events and sends local clients updates. REST snapshots supply previous close and session fields and mark other holdings. Alpaca historical imports explicitly request IEX split-adjusted bars and exclude incomplete sessions. The REST gate limits calls. Reconnects use bounded exponential backoff. A connected socket can still have stale quotes.
 
-| Route | Purpose |
-| --- | --- |
-| GET /api/v1/status | Provider configuration and connection state, without secrets |
-| GET /api/v1/symbols?q= | Search the imported universe |
-| GET, PUT /api/v1/watchlist | Read or replace the local watchlist |
-| WS /api/v1/quotes | Stream normalized quote updates and connection events |
+The quote envelope records source, currency, event time, receipt time and mode. Streaming prices older than two minutes are marked stale. Snapshots older than 20 minutes are marked stale. Historical and synthetic values remain labelled. Prices are held in memory; imported history and explicitly fetched SEC facts are stored locally.
 
-Validate symbols and limit sizes on the server. A trade event supplies a last price and event time. Fetch previous close and session fields separately when available and permitted. Compute change only when the relevant reference close is known. Keep reference timestamps and session definitions visible. Never infer total daily volume from an incomplete trade stream.
+## Boundaries
 
-## Data flow and freshness
+HTTP and WebSocket requests check loopback hosts and permitted origins. Secrets are loaded from the local backend environment. Provider requests never include portfolio records. Opting into local AI can include the portfolio in the context sent to the loopback Ollama server. Do not expose either service externally.
 
-Normalize each event with symbol, price, currency, provider, event timestamp, receipt timestamp and data status. Reject invalid or out-of-order events where appropriate. Display connection health and quote age separately. An open socket can have no recent trades. Market-session labels must account for exchange time zones and holidays, or indicate that the session is unknown.
-
-Keep streaming quotes in memory initially. Persist provider data only when its terms allow it. Store watchlist preferences locally. Avoid logging tokens or full authenticated URLs. Make demo mode explicit and keep fixtures isolated from live mode.
-
-## Security
-
-Bind to localhost by default. Allow only the configured local frontend origin for HTTP and WebSocket requests. Validate input, limit request sizes and avoid wildcard CORS. Protect state-changing endpoints against cross-origin requests. Keep API keys in a backend-only environment file excluded from Git. Do not send portfolio data to a provider.
-
-## Extension points
-
-Historical prices, SEC filings, news and future Ollama inference use separate adapters. Each adapter exposes provenance and unavailable states. Add valuation, scoring and backtests after validating their required inputs. Ollama is optional and receives only data the user has chosen to share with the local model.
+The API provides status, universe and watchlist endpoints, quote streaming, history imports, company facts and news, portfolio and alerts, and calculation endpoints for valuation, backtests, forecasts and wealth. Provider failures produce explicit errors. The demo uses deterministic synthetic records.

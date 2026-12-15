@@ -1,14 +1,15 @@
 # Roadmap
 
-| Milestone | Deliverable | Acceptance |
+| Milestone | State | Acceptance |
 | --- | --- | --- |
-| 0 | Architecture, source audit, decisions and first task | Documents identify current limits, unresolved rights and the local-first approach |
-| 1 | Local live watchlist | Search and edit watchlist, stream permitted symbols through one backend connection, show source and timestamps, recover from disconnects, and pass offline tests |
-| 2 | Historical prices and indicators | Import permitted adjusted or unadjusted bars with provenance, calculate tested indicators, show missing data honestly |
-| 3 | SEC fundamentals and news | Display filing-linked facts with period and units, and link permitted news metadata to originals |
-| 4 | Local portfolio and alerts | Record transactions locally, calculate returns with cash flows and dividends, deduplicate alerts and test calculations |
-| 5 | Valuation and research scoring | Show formulas, missing inputs, configurable assumptions and scenario sensitivity |
-| 6 | Backtesting and scenarios | Test costs, timing, look-ahead and survivorship limitations, report uncertainty and benchmark results |
-| 7 | Optional Ollama assistant | Retrieve local evidence, cite source records, distinguish interpretation from facts and work with AI disabled |
+| 0 · Audit | Documented | Local architecture, source audit and licence decisions |
+| 1 · Watchlist | Implemented, live validation pending | Search, edit, stream, reconnect and label data; verify with an eligible user key |
+| 2 · History | Implemented | Validated CSV import, optional Yahoo adapter and indicators |
+| 3 · Fundamentals and news | Implemented, provider validation pending | SEC annual facts and filing links, Finnhub headline links |
+| 4 · Portfolio and alerts | Implemented | Local FIFO ledger, cash flows, exposure, risk and one-shot alerts |
+| 5 · Research | Implemented | Factor coverage, transparent DCF and sensitivity |
+| 6 · Scenarios | Implemented | Next-close backtests with benchmark, bootstrap scenarios and wealth projections |
+| 7 · Local AI | Optional integration implemented, runtime validation pending | Local model listing and evidence-based chat |
+| 8 · Hardening | Open | Validate real provider entitlements, browser tests, data quality and historical membership |
 
-Complete each milestone with tests and updated documentation. Keep future work in the backlog until the preceding dependencies are ready.
+The initial universe is illustrative. A complete current S&P 500 universe requires a permitted, dated import. No point-in-time membership dataset has been supplied. Live services and Ollama require local verification.

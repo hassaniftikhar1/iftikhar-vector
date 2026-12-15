@@ -19,3 +19,18 @@ Reviewed 15 December 2026 using public documentation. Recheck terms and account 
 - Store only permitted news metadata and original links. Check each feed's terms before use.
 - Verify historical-data entitlements independently of streaming. Record splits, dividend adjustment policy and data availability.
 - Review licensing before publishing any dataset. A public code licence does not grant market-data rights.
+
+## Additional implementation notes
+
+- The optional [yfinance client](https://github.com/ranaroussi/yfinance) is disabled by default. It requests up to five years on demand, subject to Yahoo's availability and terms. It has no guaranteed service level. Review the upstream terms before enabling.
+- [Ollama API](https://docs.ollama.com/api/introduction) is optional. The application connects to a loopback server and lists installed local models. Model licences and hardware requirements vary. The app does not download models.
+- Local CSV imports are treated as USD. Supply only data with appropriate rights, and record its source and adjustment policy. The UI does not currently support other currencies.
+- The initial dependency licences were checked from installed package metadata. FastAPI and React use MIT, Uvicorn, HTTPX and websockets use BSD-3-Clause, and TypeScript and Playwright use Apache-2.0. Vite, Vitest and the testing libraries use MIT. Review transitive dependencies when updating lockfiles.
+
+## Alpaca IEX
+
+Verified 15 December 2026 against [Basic plan documentation](https://docs.alpaca.markets/us/docs/about-market-data-api), [market-data setup](https://docs.alpaca.markets/us/docs/getting-started-with-alpaca-market-data), [stream protocol](https://docs.alpaca.markets/us/docs/streaming-market-data), [snapshot endpoint](https://docs.alpaca.markets/us/reference/stocksnapshotsingle), [historical bars](https://docs.alpaca.markets/us/reference/stockbarsingle-1) and [FAQ](https://docs.alpaca.markets/us/docs/market-data-faq).
+
+Basic is $0 with an account and API key pair. IEX real-time trades cover one exchange, with 30 WebSocket symbols and 200 historical API calls per minute. Alpaca documents historical coverage since 2016 and restrictions on recent historical data. The adapter requests IEX only, limits request rate, and excludes the current session from imported daily bars. SIP coverage requires separate entitlement. The paper-only account provides IEX data. Review the applicable data agreement and account eligibility for personal use. Do not redistribute data or operate a shared feed without rights.
+
+Google Finance's [disclaimer](https://www.google.co.uk/googlefinance/disclaimer/) describes third-party and potentially delayed data. Its public display does not grant API or redistribution rights. No Google scraping is used.
