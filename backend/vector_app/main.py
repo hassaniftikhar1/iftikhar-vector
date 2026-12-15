@@ -129,7 +129,8 @@ def create_app(db_path=None, mode=None, token=None, sec_agent=None):
         if old.get("event_time") and q["event_time"] < old["event_time"]:
             return
         quotes[ticker]={**old,**q}
-        evaluate(ticker,q["price"])
+        if quote(ticker).get("mode")=="live":
+            evaluate(ticker,q["price"])
 
     stream=QuoteStream(fin,on_trade)
 
@@ -156,7 +157,9 @@ def create_app(db_path=None, mode=None, token=None, sec_agent=None):
                         quotes[ticker]={**q,**old,"previous_close":q.get("previous_close")}
                     else:
                         quotes[ticker]={**old,**q}
-                    evaluate(ticker,q["price"])
+                    current=quote(ticker)
+                    if current.get("event_time") and current.get("mode") in ("live","snapshot"):
+                        evaluate(ticker,current["price"])
             except ProviderError:
                 continue
 
@@ -381,7 +384,7 @@ def create_app(db_path=None, mode=None, token=None, sec_agent=None):
         selected=sync_stream()
         schedule_snapshots(selected)
         q=quote(ticker)
-        if q.get("price") and (mode=="demo" or q.get("mode") in ("live","snapshot")):
+        if q.get("price") and (mode=="demo" or q.get("event_time") and q.get("mode") in ("live","snapshot")):
             evaluate(ticker,q["price"])
             schedule_snapshots(sync_stream())
         return store.rows("SELECT * FROM alerts ORDER BY id DESC")

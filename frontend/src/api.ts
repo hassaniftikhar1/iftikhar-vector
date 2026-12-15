@@ -2,7 +2,7 @@ export type Quote = {
   symbol: string; price: number | null; previous_close?: number | null;
   event_time?: string | null; received_at?: string | null; currency?: string;
   source?: string | null; mode: "live" | "demo" | "historical" | "unavailable" | "stale" | "snapshot";
-  open?: number; high?: number; low?: number;
+  open?: number | null; high?: number | null; low?: number | null;
 };
 export type Security = { symbol: string; name: string; sector: string; source?: string; as_of?: string | null };
 export type Bar = { day: string; close: number; volume: number | null; source: string; adjustment: string; open?: number | null; high?: number | null; low?: number | null };

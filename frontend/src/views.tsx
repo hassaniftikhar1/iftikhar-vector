@@ -64,8 +64,11 @@ function CompanyView({company:c,refresh,open}:{company:Company|null;refresh:()=>
   const scores=useLoad<ScreenRow[]>("/screener");
   const score=scores.data?.find(r=>r.symbol===c?.symbol);
   if(!c)return <Empty>Loading company research…</Empty>;
-  return <><Panel className="identity-panel"><div className="identity"><SecurityMark symbol={c.symbol}/><div><h2>{c.name}</h2><p>{c.symbol} · {c.sector}</p></div><div className="identity-price"><strong>{money(c.quote.price)}</strong><QuoteBadge q={c.quote}/></div></div></Panel>
-    <Panel title="Price history" subtitle={c.history.at(-1)?.source||"No history available"}><Chart values={c.history.map(b=>b.close)} labels={c.history.map(b=>b.day)}/></Panel>
+  return <><Panel className="identity-panel"><div className="identity"><SecurityMark symbol={c.symbol}/><div><h2>{c.name}</h2><p>{c.symbol} · {c.sector}</p></div><div className="identity-price"><strong>{money(c.quote.price)}</strong><QuoteBadge q={c.quote}/></div></div>
+    <div className="data-grid"><Data label="Previous close · USD" value={money(c.quote.previous_close)}/>
+      <Data label="Open · USD" value={money(c.quote.open)}/><Data label="High · USD" value={money(c.quote.high)}/><Data label="Low · USD" value={money(c.quote.low)}/></div>
+    <div className="panel-foot">{c.quote.source||"No source"} · {c.quote.event_time||"No timestamp"} · {c.quote.currency||"USD"}</div></Panel>
+    <Panel title="Price history" subtitle={c.history.length?`${c.history.at(-1)?.source} · ${c.history.at(-1)?.day} · USD`:"No history available"}><Chart values={c.history.map(b=>b.close)} labels={c.history.map(b=>b.day)}/></Panel>
     <div className="two-col"><Panel title="Research snapshot" subtitle="Derived from available inputs"><div className="data-grid">
       <Data label="Return over history" value={pct(c.metrics.return)}/><Data label="Annualised volatility" value={pct(c.metrics.volatility)}/>
       <Data label="Return on equity" value={pct(c.financial.roe)}/><Data label="FCF yield" value={pct(c.financial.fcf_yield)}/>

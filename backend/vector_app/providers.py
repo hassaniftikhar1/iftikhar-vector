@@ -69,7 +69,9 @@ class Finnhub:
         event = datetime.fromtimestamp(data["t"], timezone.utc).isoformat() if data.get("t",0)>0 else None
         return {"symbol":ticker,"price":data.get("c") if data.get("c",0)>0 else None,
             "previous_close":data.get("pc") if data.get("pc",0)>0 else None,
-            "open":data.get("o"),"high":data.get("h"),"low":data.get("l"),
+            "open":data.get("o") if (data.get("o") or 0)>0 else None,
+            "high":data.get("h") if (data.get("h") or 0)>0 else None,
+            "low":data.get("l") if (data.get("l") or 0)>0 else None,
             "event_time":event,"received_at":now,"currency":"USD","source":"Finnhub","mode":"snapshot"}
 
     async def news(self, ticker):
