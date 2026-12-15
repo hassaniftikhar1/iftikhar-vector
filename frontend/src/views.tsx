@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { api, money, number, pct, tone, type Alert, type Company, type News, type Portfolio, type Quote, type ScreenRow, type Security, type Status } from "./api";
+import { api, publicPreview, money, number, pct, tone, type Alert, type Company, type News, type Portfolio, type Quote, type ScreenRow, type Security, type Status } from "./api";
 import { Button, Chart, Empty, Field, MetricCard, Notice, Panel, QuoteBadge, SecurityMark, Tag, useAction, useLoad } from "./components";
 import { Icon } from "./icons";
 
@@ -73,7 +73,7 @@ function CompanyView({company:c,refresh,open}:{company:Company|null;refresh:()=>
       <Data label="Return over history" value={pct(c.metrics.return)}/><Data label="Annualised volatility" value={pct(c.metrics.volatility)}/>
       <Data label="Return on equity" value={pct(c.financial.roe)}/><Data label="FCF yield" value={pct(c.financial.fcf_yield)}/>
     </div></Panel><Panel title="Research tools" subtitle="Open a focused analysis"><div className="quick-links">
-      {[["technical","Technical analysis"],["fundamental","Fundamentals"],["valuation","Valuation"],["forecast","Forecast scenarios"]].map(([p,l])=><button key={p} onClick={()=>open(c.symbol,p)}>{l}<Icon name="chevron" size={16}/></button>)}</div></Panel></div>
+      {[["technical","Technical analysis"],["fundamental","Fundamentals"],...(!publicPreview?[["valuation","Valuation"],["forecast","Forecast scenarios"]]:[])].map(([p,l])=><button key={p} onClick={()=>open(c.symbol,p)}>{l}<Icon name="chevron" size={16}/></button>)}</div></Panel></div>
     <Panel title="Factor breakdown" subtitle={score?`Percentiles against the ${score.comparison}`:"No comparison available"}>
       <div className="data-grid">{[["quality","Quality · 30%"],["value","Value · 25%"],["growth","Growth · 20%"],["momentum","Momentum · 15%"],["risk","Risk · 10%"]].map(([key,label])=>
         <Data key={key} label={label} value={number(score?.score_parts[key],1)}/>)}</div>
@@ -102,7 +102,7 @@ function Fundamentals({company:c,refresh,compact:small=false}:{company:Company|n
   const act=useAction();
   if(!c)return <Empty>Loading…</Empty>;
   return <Panel title={small?"Financial statements":"Reported financials"} subtitle={c.facts?`Source · ${c.facts.source}`:"No financial statements loaded"}
-    action={<Button variant="secondary" disabled={act.busy} onClick={()=>act.run(()=>api(`/company/${c.symbol}/refresh`,"POST"),()=>refresh())}><Icon name="refresh" size={15}/> Fetch SEC facts</Button>}>
+    action={!publicPreview&&<Button variant="secondary" disabled={act.busy} onClick={()=>act.run(()=>api(`/company/${c.symbol}/refresh`,"POST"),()=>refresh())}><Icon name="refresh" size={15}/> Fetch SEC facts</Button>}>
     <ActionError error={act.error}/>
     {c.facts?<div className="table-scroll"><table><thead><tr><th>Metric</th><th>Latest annual value</th><th>Period end</th><th>Filed</th></tr></thead><tbody>
       {Object.entries(c.facts.metrics).map(([k,arr])=><tr key={k}><td className="capitalize">{k.replaceAll("_"," ")}</td><td>{arr[0]?(k==="shares"?new Intl.NumberFormat("en-US",{notation:"compact"}).format(arr[0].value):compact(arr[0].value)):"—"}</td><td>{arr[0]?.end||"—"}</td><td>{arr[0]?.filed||"—"}</td></tr>)}
