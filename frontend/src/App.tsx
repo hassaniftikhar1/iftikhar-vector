@@ -71,8 +71,14 @@ export default function App() {
         {status.data?.selection_error&&<Notice kind="error">Saved watchlist and alerts exceed the provider limit. Edit the watchlist or remove alerts to resume streaming.</Notice>}
         {socketError&&<Notice kind="error">{socketError}</Notice>}
         {status.data?.mode==="demo"&&<div className="demo-banner"><Icon name="shield" size={16}/><span>Demo workspace · Prices and financials are simulated. Configure a data provider in Settings for live research.</span><button onClick={()=>go("settings")}>Settings <Icon name="chevron" size={13}/></button></div>}
+        {page==="overview"&&status.data?.mode==="demo"&&<section className="launch-card">
+          <div className="launch-icon"><Icon name="pulse" size={23}/></div>
+          <div><div className="eyebrow">MARKET CONNECTION</div><h2>Connect your live feed</h2>
+            <p>Set up Alpaca IEX locally to stream your watchlist and verify real market data.</p></div>
+          <Button onClick={()=>go("settings")}>Set up live data <Icon name="chevron" size={15}/></Button>
+        </section>}
         {page==="overview"&&<Overview watch={watch} names={nameMap} company={activeCompany} screen={screen.data} portfolio={portfolio.data} selected={selected}
-          select={setSelected} open={openCompany} edit={()=>setModal("watch")} go={go}/>}
+          select={setSelected} open={openCompany} edit={()=>setModal("watch")} go={go} status={status.data} refresh={refresh}/>}
         {page==="explorer"&&<Explorer universe={universe.data||[]} watch={watch} open={openCompany} edit={()=>setModal("watch")}/>}
         {page==="screener"&&<Screener rows={screen.data} error={screen.error} open={openCompany} reload={screen.reload}/>}
         {!["overview","explorer","screener"].includes(page)&&<ResearchViews key={page} page={page} selected={selected} select={setSelected}
@@ -112,11 +118,12 @@ function AlertMonitor() {
   return null;
 }
 
-function Overview({watch,names,company,screen,portfolio,selected,select,open,edit,go}:{
+function Overview({watch,names,company,screen,portfolio,selected,select,open,edit,go,status,refresh}:{
   watch:Quote[];names:Map<string,Security>;company:Company|null;screen:ScreenRow[]|null;portfolio:Portfolio|null;
-  selected:string;select:(s:string)=>void;open:(s:string,p?:string)=>void;edit:()=>void;go:(p:string)=>void;
+  selected:string;select:(s:string)=>void;open:(s:string,p?:string)=>void;edit:()=>void;go:(p:string)=>void;status:Status|null;refresh:()=>void;
 }) {
   const [range,setRange]=useState("1Y");
+  const historyAction=useAction();
   const bars=company?.symbol===selected ? company.history : [];
   const n=({"1M":22,"3M":66,"6M":126,"1Y":252,"ALL":99999} as Record<string,number>)[range];
   const shown=bars.slice(-n);
@@ -137,6 +144,9 @@ function Overview({watch,names,company,screen,portfolio,selected,select,open,edi
           <div className="muted">{company?.name||selected} {company&&<QuoteBadge q={company.quote}/>}</div></div>
           <div className="range-tabs">{["1M","3M","6M","1Y","ALL"].map(r=><button className={r===range?"selected":""} key={r} onClick={()=>setRange(r)}>{r}</button>)}</div></div>
         <Chart values={shown.map(b=>b.close)} labels={shown.map(b=>b.day)}/>
+        {!shown.length&&status?.mode==="live"&&status.market_provider==="Alpaca IEX"&&status.market_configured&&
+          <div className="toolbar"><Button variant="secondary" disabled={historyAction.busy} onClick={()=>historyAction.run(()=>api(`/history/${encodeURIComponent(selected)}/alpaca`,"POST"),()=>refresh())}>Load IEX history</Button></div>}
+        {historyAction.error&&<Notice kind="error">{historyAction.error}</Notice>}
         <div className="panel-foot"><span>Source · {shown.at(-1)?.source||"Unavailable"} · {shown.at(-1)?.day||"No date"} · USD</span><button onClick={()=>open(selected)}>Research company <Icon name="chevron" size={14}/></button></div>
       </Panel>
       <Panel title="Watchlist" subtitle="Selected securities" action={<Button variant="ghost" onClick={edit}><Icon name="plus" size={16}/> Edit</Button>}>

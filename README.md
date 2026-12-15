@@ -30,10 +30,12 @@ Open [the local terminal](http://127.0.0.1:5173). On Windows, use `py -m venv .v
 
 Alpaca Basic provides a free IEX feed with up to 30 streamed symbols. It covers one exchange, so prices and volume can differ from consolidated US market data. The free account and API key are required. See the [market-data plan](https://docs.alpaca.markets/us/docs/about-market-data-api) and [account setup](https://docs.alpaca.markets/us/docs/getting-started-with-alpaca-market-data). Review your data agreement before use. The application has no order endpoints.
 
-1. Create a free [Alpaca paper account](https://app.alpaca.markets/) and generate API keys. No paid plan is needed for IEX Basic.
-2. Copy `backend/.env.example` to `backend/.env` if needed. Set `VECTOR_MODE=live`, `VECTOR_PROVIDER=alpaca`, `ALPACA_API_KEY_ID` and `ALPACA_API_SECRET_KEY`. Keep both keys private.
-3. Restart the backend. The watchlist displays the feed and quote timestamps. Alerts share the 30-symbol limit.
-4. To check the actual account and feed from the repository root, run
+1. Generate keys in the free [Alpaca paper dashboard](https://app.alpaca.markets/). No paid plan is needed for IEX Basic. Keep both keys private.
+2. Start the terminal locally and open **Set up live data** on Overview, or **Settings → Connect live market data**.
+3. Enter the key ID and secret in the local form and select **Verify and connect**. The backend checks an IEX snapshot, saves the credentials to `backend/.env` with private file permissions and starts the stream. If verification fails, nothing is saved. Environment variables supplied by your shell take precedence on later restarts.
+4. Use **Check live feed** in Settings to inspect a snapshot and recent stream trade. The watchlist displays the feed and quote timestamps. Alerts share the 30-symbol limit.
+
+Alternatively, edit `backend/.env` directly with `VECTOR_MODE=live`, `VECTOR_PROVIDER=alpaca`, `ALPACA_API_KEY_ID` and `ALPACA_API_SECRET_KEY`, then restart the backend. To check the account and feed from the repository root, run
 
 ```bash
 cd backend

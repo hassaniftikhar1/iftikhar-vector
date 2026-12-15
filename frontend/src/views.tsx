@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { api, money, number, pct, tone, type Alert, type Company, type News, type Portfolio, type ScreenRow, type Security, type Status } from "./api";
+import { api, money, number, pct, tone, type Alert, type Company, type News, type Portfolio, type Quote, type ScreenRow, type Security, type Status } from "./api";
 import { Button, Chart, Empty, Field, MetricCard, Notice, Panel, QuoteBadge, SecurityMark, Tag, useAction, useLoad } from "./components";
 import { Icon } from "./icons";
 
@@ -278,6 +278,51 @@ function Assistant({symbol}:{symbol:string}) {
   </Panel>;
 }
 
+type FeedCheck={snapshot:Quote;connection:string;stream_trade:Quote|null;checked_at:string};
+function LiveSetup({status,refresh}:{status:Status|null;refresh:()=>void}) {
+  const action=useAction();
+  const [check,setCheck]=useState<FeedCheck|null>(null);
+  const [saved,setSaved]=useState(false);
+  const [editing,setEditing]=useState(false);
+  function connect(e:FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form=e.currentTarget, data=new FormData(form);
+    const credentials={key_id:formStr(data,"key_id"),secret_key:formStr(data,"secret_key")};
+    form.reset();setSaved(false);setCheck(null);
+    action.run(()=>api<Status>("/settings/alpaca","POST",credentials),()=>{setSaved(true);setEditing(false);refresh();});
+  }
+  function verify(e:FormEvent<HTMLFormElement>) {
+    e.preventDefault();const d=new FormData(e.currentTarget);
+    setCheck(null);
+    action.run(()=>api<FeedCheck>("/market/check","POST",{symbol:formStr(d,"ticker").toUpperCase()}),setCheck);
+  }
+  const active=status?.mode==="live"&&status.market_provider==="Alpaca IEX"&&status.market_configured;
+  return <Panel title="Connect live market data" subtitle="Alpaca IEX · local, read-only market access">
+    <div className="setup-steps"><div><span>01</span><strong>Generate paper API keys</strong><small>Use the Alpaca paper dashboard.</small></div>
+      <div><span>02</span><strong>Connect locally</strong><small>Keys are saved in backend/.env.</small></div>
+      <div><span>03</span><strong>Verify the feed</strong><small>Check a quote and stream status.</small></div></div>
+    {(!active||editing)&&<form className="form-grid" onSubmit={connect}>
+      <Field label="Alpaca key ID"><input name="key_id" type="password" autoComplete="off" spellCheck={false} minLength={8} required/></Field>
+      <Field label="Alpaca secret key"><input name="secret_key" type="password" autoComplete="off" spellCheck={false} minLength={8} required/></Field>
+      <div className="form-full"><Button type="submit" disabled={action.busy}>Verify and connect</Button>
+        {editing&&<Button variant="ghost" onClick={()=>setEditing(false)}>Cancel</Button>}</div>
+    </form>}
+    {(!active||editing)&&<p className="muted">Enter keys only in this local terminal. The backend verifies them with Alpaca before saving them on this computer.</p>}
+    {saved&&<Notice>Alpaca credentials verified and saved locally. The stream is starting.</Notice>}
+    {active&&!editing&&<form className="toolbar" onSubmit={verify}>
+      <Field label="Ticker to check"><input name="ticker" defaultValue="AAPL" maxLength={12} required/></Field>
+      <Button type="submit" disabled={action.busy}>Check live feed</Button>
+      <Button variant="ghost" onClick={()=>{setEditing(true);setSaved(false);setCheck(null);}}>Replace keys</Button>
+    </form>}
+    <ActionError error={action.error}/>
+    {check&&<div className="feed-check"><div className="data-grid">
+      <Data label="Snapshot price" value={money(check.snapshot.price)}/><Data label="Stream" value={check.connection}/>
+      <Data label="Trade received" value={check.stream_trade?"Yes":"No recent trade"}/>
+    </div><p className="muted">{check.snapshot.source} · {check.snapshot.currency} · {check.snapshot.event_time||"No trade timestamp"}</p>
+      {!check.stream_trade&&<p className="muted">A snapshot can be available while the market is closed. Check again during market hours.</p>}</div>}
+  </Panel>;
+}
+
 function Settings({status,refresh}:{status:Status|null;refresh:()=>void}) {
   const a=useAction();const [result,setResult]=useState("");
   async function importFile(e:FormEvent<HTMLFormElement>,kind:"history"|"universe"){
@@ -287,7 +332,7 @@ function Settings({status,refresh}:{status:Status|null;refresh:()=>void}) {
       {csv,symbol:formStr(d,"symbol").toUpperCase(),source:formStr(d,"source"),adjustment:formStr(d,"adjustment")}:
       {csv,source:formStr(d,"source"),as_of:formStr(d,"as_of")});},r=>{setResult(`Imported ${r.count} rows.`);refresh();});
   }
-  return <><Panel title="Data providers" subtitle="Configuration stays on your computer"><div className="data-grid">
+  return <><LiveSetup status={status} refresh={refresh}/><Panel title="Data providers" subtitle="Configuration stays on your computer"><div className="data-grid">
     <Data label="Market mode" value={status?.mode||"Unknown"}/><Data label="Market provider" value={status?.market_provider||"Unknown"}/>
     <Data label="Market credentials" value={status?.market_configured?"Configured":"Missing"}/><Data label="Finnhub news token" value={status?.finnhub_configured?"Configured":"Missing"}/>
     <Data label="SEC user agent" value={status?.sec_configured?"Configured":"Missing"}/><Data label="Universe records" value={status?.universe_count||0}/>

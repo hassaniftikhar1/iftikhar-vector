@@ -121,6 +121,49 @@ class AlpacaTests(unittest.IsolatedAsyncioTestCase):
 
 
 class AlpacaIntegrationTests(unittest.TestCase):
+    def test_local_setup_verifies_saves_and_switches(self):
+        async def fake_quote(provider,ticker):
+            return {"symbol":ticker,"price":123,"event_time":datetime.now(timezone.utc).isoformat(),
+                    "currency":"USD","source":"Alpaca IEX","mode":"snapshot"}
+        async def fake_run(stream):
+            stream.state="connected"
+            await asyncio.Event().wait()
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,{"VECTOR_PROVIDER":"finnhub"}), \
+                patch.object(Alpaca,"quote",fake_quote), patch.object(AlpacaStream,"run",fake_run):
+            env=Path(tmp)/".env"
+            env.write_text("SEC_USER_AGENT=App contact@example.com\n")
+            app=create_app(Path(tmp)/"test.sqlite",mode="demo",token="",sec_agent="",env_path=env)
+            with TestClient(app,base_url="http://127.0.0.1:8000") as client:
+                body={"key_id":"testkey123","secret_key":"testsecret123"}
+                denied=client.post("/api/v1/settings/alpaca",json=body,headers={"Origin":"https://evil.example"})
+                self.assertEqual(denied.status_code,403)
+                response=client.post("/api/v1/settings/alpaca",json=body)
+                self.assertEqual(response.status_code,200,response.text)
+                self.assertEqual(response.json()["market_provider"],"Alpaca IEX")
+                self.assertNotIn("testsecret123",response.text)
+                self.assertIn("SEC_USER_AGENT=",env.read_text())
+                self.assertIn("VECTOR_MODE=live",env.read_text())
+                if os.name!="nt":
+                    self.assertEqual(env.stat().st_mode & 0o777,0o600)
+                check=client.post("/api/v1/market/check",json={"symbol":"AAPL"})
+                self.assertEqual(check.status_code,200,check.text)
+                self.assertEqual(check.json()["snapshot"]["price"],123)
+                invalid=client.post("/api/v1/settings/alpaca",json={"key_id":"x","secret_key":"sensitive"})
+                self.assertEqual(invalid.status_code,422)
+                self.assertNotIn("sensitive",invalid.text)
+
+    def test_failed_setup_does_not_save_credentials(self):
+        async def reject(provider,ticker):
+            raise ProviderError("Invalid credentials")
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,{"VECTOR_PROVIDER":"finnhub"}), patch.object(Alpaca,"quote",reject):
+            env=Path(tmp)/".env"
+            app=create_app(Path(tmp)/"test.sqlite",mode="demo",token="",sec_agent="",env_path=env)
+            with TestClient(app,base_url="http://127.0.0.1:8000") as client:
+                response=client.post("/api/v1/settings/alpaca",json={"key_id":"testkey123","secret_key":"testsecret123"})
+                self.assertEqual(response.status_code,503)
+                self.assertFalse(env.exists())
+                self.assertEqual(client.get("/api/v1/status").json()["mode"],"demo")
+
     def test_live_event_reaches_local_websocket_and_limit(self):
         delivered=threading.Event()
         async def fake_run(stream):

@@ -49,4 +49,18 @@ describe("local research workspace",()=>{
     fireEvent.click(screen.getByText("Calculate projection"));
     await waitFor(()=>expect(screen.getByText("Wealth projection")).toBeTruthy());
   });
+  it("opens local live-feed setup and clears key fields on submission",async()=>{
+    render(<App/>);
+    await waitFor(()=>expect(screen.getByText("Set up live data")).toBeTruthy());
+    fireEvent.click(screen.getByText("Set up live data"));
+    const key=screen.getByLabelText("Alpaca key ID") as HTMLInputElement;
+    const secret=screen.getByLabelText("Alpaca secret key") as HTMLInputElement;
+    fireEvent.change(key,{target:{value:"testkey123"}});
+    fireEvent.change(secret,{target:{value:"testsecret123"}});
+    fireEvent.click(screen.getByText("Verify and connect"));
+    await waitFor(()=>expect(screen.getByText(/credentials verified and saved locally/)).toBeTruthy());
+    expect(key.value).toBe("");
+    expect(secret.value).toBe("");
+    expect(fetch).toHaveBeenCalledWith("/api/v1/settings/alpaca",expect.objectContaining({method:"POST"}));
+  });
 });

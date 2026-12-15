@@ -10,6 +10,7 @@ from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import JSONResponse
+from fastapi.exceptions import RequestValidationError
 from pydantic import BaseModel, ConfigDict, Field
 
 from . import analytics, research
@@ -17,6 +18,7 @@ from .portfolio import ledger
 from .providers import Finnhub, ProviderError, QuoteStream, Sec, ollama_chat, local_models, yahoo_history
 from .alpaca import Alpaca, AlpacaStream
 from .store import Store, symbol
+from .local_config import save_alpaca, validate_alpaca
 
 ROOT=Path(__file__).resolve().parents[2]
 ORIGINS={"http://127.0.0.1:5173","http://localhost:5173","http://127.0.0.1:8000","http://localhost:8000"}
@@ -96,7 +98,16 @@ class Chat(Input):
     include_portfolio: bool = False
 
 
-def create_app(db_path=None, mode=None, token=None, sec_agent=None):
+class AlpacaSetup(Input):
+    key_id: str = Field(min_length=8,max_length=256,repr=False)
+    secret_key: str = Field(min_length=8,max_length=256,repr=False)
+
+
+class MarketCheck(Input):
+    symbol: str = "AAPL"
+
+
+def create_app(db_path=None, mode=None, token=None, sec_agent=None, env_path=None):
     store=Store(db_path or (os.environ.get("VECTOR_DB") or str(ROOT/"data/local/vector.sqlite")))
     token=os.environ.get("FINNHUB_TOKEN","") if token is None else token
     provider_name=os.environ.get("VECTOR_PROVIDER","finnhub").lower()
@@ -113,6 +124,8 @@ def create_app(db_path=None, mode=None, token=None, sec_agent=None):
     quotes={}
     rules={}
     refresh_task=None
+    setup_lock=asyncio.Lock()
+    config_path=env_path or ROOT/"backend/.env"
 
     def load_rules():
         rules.clear()
@@ -219,6 +232,11 @@ def create_app(db_path=None, mode=None, token=None, sec_agent=None):
     async def bad_value(request, exc):
         return JSONResponse({"detail":str(exc)},status_code=400)
 
+    @app.exception_handler(RequestValidationError)
+    async def invalid_input(request, exc):
+        # Validation errors can otherwise echo credential fields.
+        return JSONResponse({"detail":"Check the submitted input values"},status_code=422)
+
     @app.exception_handler(ProviderError)
     async def provider_error(request, exc):
         return JSONResponse({"detail":str(exc)},status_code=503)
@@ -291,6 +309,49 @@ def create_app(db_path=None, mode=None, token=None, sec_agent=None):
             "market_provider":market.source,"market_configured":bool(market.token),
             "selection_error":len(set(watchlist())|set(rules))>limit,
             "watchlist_limit":limit,"universe_count":len(store.universe())}
+
+    @app.post("/api/v1/settings/alpaca")
+    async def configure_alpaca(body:AlpacaSetup):
+        nonlocal market,stream,mode,limit,provider_name,refresh_task,fin
+        async with setup_lock:
+            validate_alpaca(body.key_id,body.secret_key)
+            if len(set(watchlist())|set(rules))>Alpaca.limit:
+                raise ValueError("Reduce the watchlist and active alerts to 30 symbols first")
+            candidate=Alpaca(body.key_id,body.secret_key)
+            sample=await candidate.quote("AAPL")
+            if not sample.get("price") or not sample.get("event_time"):
+                raise ProviderError("Alpaca returned no timestamped IEX trade. Configuration was not saved")
+            try:
+                save_alpaca(config_path,body.key_id,body.secret_key)
+            except OSError:
+                raise ProviderError("Could not save the private local configuration") from None
+            if refresh_task and not refresh_task.done():
+                refresh_task.cancel()
+                await asyncio.gather(refresh_task,return_exceptions=True)
+            await stream.stop()
+            quotes.clear()
+            market=candidate
+            fin=Finnhub(token)
+            limit=candidate.limit
+            mode="live"
+            provider_name="alpaca"
+            stream=AlpacaStream(candidate,on_trade)
+            quotes["AAPL"]=sample
+            sync_stream()
+            stream.start()
+            schedule_snapshots(stream.symbols)
+            return await status()
+
+    @app.post("/api/v1/market/check")
+    async def market_check(body:MarketCheck):
+        if mode!="live" or not market.token:
+            raise ProviderError("Configure a live market provider first")
+        ticker=symbol(body.symbol)
+        snapshot=await market.quote(ticker)
+        current=quote(ticker)
+        return {"snapshot":snapshot,"connection":stream.state,
+                "stream_trade":current if current.get("mode")=="live" else None,
+                "checked_at":datetime.now(timezone.utc).isoformat()}
 
     @app.get("/api/v1/symbols")
     async def symbols(q: str=""):
