@@ -1,0 +1,32 @@
+# Local secrets and data
+.env
+.env.*
+!.env.example
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+data/local/
+portfolio/
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# JavaScript
+node_modules/
+dist/
+.vite/
+coverage/
+
+# Editors and OS
+.DS_Store
+.vscode/
+.idea/
