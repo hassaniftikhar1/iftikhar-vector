@@ -1,5 +1,11 @@
 # QUANTH • daily paper lab
 
+## Activate the daily paper worker
+
+Extract the branch to a private, permanent folder outside Downloads or cloud sync. Stop any previous worker first. Run `bash "Activate QUANTH.command"` in the repository root with Python 3.11+. This uses existing local Alpaca paper keys or asks privately in Terminal. Choose optional paid Astra and notification destinations individually. It saves a private environment file and checks the latest completed session before offering Mac login startup. It can submit a new simulated session and send enabled close notifications during that check. No real orders. On Linux the launcher runs in the foreground. For a persistent Linux worker use Compose below.
+
+Use `bash "Activate QUANTH.command" --status` for presence checks without printing credentials. To remove the Mac login worker run `bash "Activate QUANTH.command" --uninstall`. This preserves private settings and the ledger. Login startup requires the Mac to be awake, signed in, and permitted to access the project folder. Use a single scheduler. The browser does not need to stay open.
+
 ## Start and stop
 
 On macOS or Linux install Python 3.11 or newer with SQLite and IANA time zones. Extract the complete branch archive. In the directory containing this guide's parent docs folder run
