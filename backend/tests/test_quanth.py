@@ -5,6 +5,11 @@ from datetime import datetime
 from quanth import engine as E, research as R, feeds as F, risk
 
 class Research(unittest.TestCase):
+    def setUp(self):
+        env=patch.dict(os.environ,{},clear=True)
+        env.start()
+        self.addCleanup(env.stop)
+
     def test_loss(self):
         self.assertAlmostEqual(R.stats([100,110,88,110])['dd'],-.2)
         self.assertEqual(R.stats([100,110,88,110])['duration'],1)
@@ -117,3 +122,17 @@ class Research(unittest.TestCase):
             payload=json.loads(req.call_args.args[2])
             self.assertFalse(payload['store'])
             self.assertNotIn('tools',payload)
+
+    def test_allocation(self):
+        x=E.series(F.demo(400))
+        w=E.portfolio.allocations(x,330)
+        x['AMD'][-1]*=3
+        self.assertEqual(w,E.portfolio.allocations(x,330))
+        for weights in w.values():
+            self.assertAlmostEqual(sum(weights),1)
+            self.assertGreaterEqual(min(weights),0)
+
+    def test_notification_opt_in(self):
+        with patch.dict(os.environ,{},clear=True),patch.object(E.alerts,'request') as req:
+            self.assertEqual(E.alerts.deliver('test'),[])
+            req.assert_not_called()

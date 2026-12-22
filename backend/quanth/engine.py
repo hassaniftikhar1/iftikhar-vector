@@ -3,6 +3,7 @@ from datetime import datetime
 from pathlib import Path
 from statistics import fmean as avg,stdev
 from math import sqrt,isfinite
+from . import portfolio, alerts
 from . import feeds as F, research as R, risk
 from .feeds import STOCKS,ALL,SECTORS,NY
 
@@ -94,8 +95,8 @@ def analysis(d,s,fee):
     for k in ['SPY','QQQ','SOXX','NVDA']:
         curve,count=R.replay(x[k],[True]*len(a),start,len(a)-1,fee)
         table.append(dict(name=k,trades=count,gross=x[k][-1]/x[k][start]-1,validation=None,curve=curve,**R.stats(curve)))
-    eq=[avg(row) for row in zip(*(R.replay(x[k],[True]*len(a),start,len(a)-1,fee)[0] for k in STOCKS))]
-    table.append(dict(name='Equal 20',trades=40,gross=avg(x[k][-1]/x[k][start]-1 for k in STOCKS),validation=None,curve=eq,**R.stats(eq)))
+    table.extend(portfolio.compare(x,start,fee))
+    portfolio.relative(table)
     rets={k:R.returns(v[-61:]) for k,v in x.items()}
     trend=x['SPY'][-1]/avg(x['SPY'][-200:])-1
     return dict(symbol=s,dates=d['days'],fx=d['fx'][-1],ohlc=d['bars'][s],prices=a,dd=R.draw(a),
@@ -144,6 +145,11 @@ class Lab:
         return bool(db.execute('SELECT 1 FROM controls WHERE mode=? AND paused=1',(self.mode,)).fetchone())
     def log(self,db,msg):
         db.execute('INSERT INTO audit VALUES(?,?,?)',(self.key,datetime.now(NY).isoformat(),msg))
+    def notify(self,msg):
+        if self.mode=='market':
+            for provider in alerts.deliver('QUANTH paper • '+msg):
+                with self.db() as db:
+                    self.log(db,provider+' notification failed')
     def run(self):
         if not self.busy.acquire(False):
             return
@@ -178,6 +184,9 @@ class Lab:
                 db.execute('INSERT OR REPLACE INTO state VALUES(?,?)',(self.key,encode([d,p])))
                 db.execute('INSERT INTO runs VALUES(?,?,?)',(self.key,day,encode(report)))
                 self.log(db,p['halt'] or 'Saved paper close '+day)
+            moves=[k for k in STOCKS if abs(x[k][-1]/x[k][-2]-1)>=.05]
+            unusual=[k for k in STOCKS if d['bars'][k][-1][4]>2*avg(v[4] for v in d['bars'][k][-21:-1])]
+            self.notify(f"{day} • {p['halt'] or 'Close recorded'} • Fills {report['fills']} • EUR moves ≥5% {moves} • Volume >2× {unusual}")
             if not demo and os.getenv('QUANTH_ASTRA')=='1':
                 try:
                     report['commentary']=F.explain({k:report[k] for k in ('day','source','nvda20')})
@@ -190,7 +199,7 @@ class Lab:
             with self.db() as db:
                 db.execute('INSERT OR REPLACE INTO controls VALUES(?,1)',(self.mode,))
                 self.log(db,'Suspended • '+(str(e)[:110] if type(e) is ValueError and str(e).startswith(('Missing IEX','Missed session','Stale trading','Review price')) else type(e).__name__))
-
+            self.notify('Checks suspended. Inspect the local audit log.')
         finally:
             self.busy.release()
     def view(self,s='NVDA'):
