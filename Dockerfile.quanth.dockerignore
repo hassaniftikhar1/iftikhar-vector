@@ -1,0 +1,5 @@
+**
+!backend/
+!backend/quanth/
+!backend/quanth/*.py
+!backend/quanth/index.html

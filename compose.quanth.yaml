@@ -1,0 +1,13 @@
+services:
+  quanth:
+    build:
+      context: .
+      dockerfile: Dockerfile.quanth
+    env_file: backend/quanth/.env
+    ports:
+      - "127.0.0.1:8765:8765"
+    restart: unless-stopped
+    volumes:
+      - ledger:/app/data/local
+volumes:
+  ledger:

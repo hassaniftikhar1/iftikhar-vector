@@ -1,5 +1,13 @@
 # Iftikhar Vector
 
+## QUANTH · paper research extension
+
+**Windows** — Extract the full ZIP and launch **QUANTH Windows.cmd**. Choose 1 for paper data and Telegram or 3 for demo. [Windows setup](docs/quanth.md).
+
+[Start here](docs/quanth.md) · [Validation and open work](PROJECT_STATUS.md) · [NVIDIA case](docs/quanth-nvda.md)
+
+Run `bash "Start QUANTH.command"` in the extracted repository with Python 3.11+ for the standalone synthetic lab. No npm, account or API billing required. From the full local Vector UI, choose **QUANTH paper lab** in the sidebar. QUANTH uses an isolated simulation database. Neither service places broker orders.
+
 A local-first investment research terminal for Hassan Iftikhar. Explore US equities, monitor a personal watchlist, and examine portfolio risk and long-term scenarios. All analytics are research aids. The application does not execute trades or guarantee returns.
 
 ## Run locally
