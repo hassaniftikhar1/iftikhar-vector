@@ -556,3 +556,5 @@ def create_app(db_path=None, mode=None, token=None, sec_agent=None, env_path=Non
 
 load_local_env()
 app=create_app()
+from quanth.bridge import mount
+mount(app)

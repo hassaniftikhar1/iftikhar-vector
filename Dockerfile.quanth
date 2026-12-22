@@ -1,0 +1,7 @@
+FROM python:3.12-slim
+WORKDIR /app
+RUN apt-get update && apt-get install -y --no-install-recommends tzdata ca-certificates && rm -rf /var/lib/apt/lists/* && useradd --create-home lab && mkdir -p data/local && chown lab data/local
+COPY backend/quanth/*.py backend/quanth/index.html /app/quanth/
+USER lab
+ENV QUANTH_CONTAINER=1
+CMD ["python","-m","quanth"]

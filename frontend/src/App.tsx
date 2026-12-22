@@ -63,7 +63,7 @@ export default function App() {
       <div className="brand"><div className="brand-mark"><Mark/></div><div><strong>Iftikhar Vector</strong><small>RESEARCH TERMINAL</small></div></div>
       <nav aria-label="Main navigation">{visibleGroups.map(g=><div className="nav-group" key={g.label}><div className="nav-label">{g.label}</div>
         {g.items.map(([id,label,icon])=><button key={id} className={`nav-item ${page===id?"active":""}`} onClick={()=>go(id)}><Icon name={icon}/><span>{label}</span>{page===id&&<i/>}</button>)}
-      </div>)}</nav>
+      </div>)}{!publicPreview&&<div className="nav-group"><div className="nav-label">SIMULATION</div><button className="nav-item" onClick={()=>window.open("http://127.0.0.1:8000/quanth/","_blank","noopener,noreferrer")}><Icon name="pulse"/><span>QUANTH paper lab ↗</span></button></div>}</nav>
       <div className="sidebar-bottom"><span className="avatar">IV</span><div><strong>{publicPreview?"Public preview":"Local workspace"}</strong><small>{publicPreview?"Synthetic data":"Private by default"}</small></div><Icon name="shield" size={17}/></div>
     </aside>
     {menu&&<button className="scrim" aria-label="Close navigation" onClick={()=>setMenu(false)}/>}

@@ -29,3 +29,8 @@ jobs:
         working-directory: frontend
       - run: npm run build
         working-directory: frontend
+
+      - run: npx playwright install --with-deps chromium
+        working-directory: frontend
+      - run: npx playwright test quanth.spec.ts
+        working-directory: frontend
