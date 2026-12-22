@@ -1,5 +1,15 @@
 # QUANTH • daily paper lab
 
+## Windows 10 and 11 • Telegram paper alerts
+
+1. Install [Python 3.12](https://www.python.org/downloads/windows/) or newer with the Python launcher. Extract the entire branch ZIP to a permanent, private folder under your Windows profile, outside shared and cloud-synced folders.
+2. Double-click **QUANTH Windows.cmd**. On first run it creates a virtual environment and installs the time zone database. Choose **3** to try the synthetic dashboard without service keys. Close its console first before switching modes.
+3. Choose **1** to activate daily paper monitoring. It reuses existing local Alpaca paper keys or prompts privately. Astra is optional and requires a separately billed OpenAI API key. Keep it off for a zero-API-spend setup.
+4. Telegram is selected by default. Use your own bot token and your private chat ID. Start a conversation with your bot first. Approve a test alert and verify delivery. A failed test does not prevent local paper monitoring. To correct settings stop the console, reopen option **1** and select replace. Never share credentials, the configured folder or the database. The private file backend/quanth/.env is plain text protected by your Windows user folder permissions.
+5. The first successful data check allows you to enable startup at Windows sign-in. This creates a current-user Startup folder entry and stores a launcher path under LocalAppData/QUANTH. Leave the console minimized and Windows awake and online. Signing out or closing it stops monitoring. Option **2** opens the saved worker. Option **4** checks presence without printing secrets. Option **5** disables future sign-in launches. Keep the project in place or remove startup before moving it.
+
+Open http://127.0.0.1:8765/ on that PC. Verify HISTORICAL EOD and the last session in System. If the market check fails, correct access and retry via option **1**. Missing sessions can require manual reconciliation. New simulated orders require qualifying data and risk approval. Use only one running worker.
+
 ## Activate the daily paper worker
 
 Extract the branch to a private, permanent folder outside Downloads or cloud sync. Stop any previous worker first. Run `bash "Activate QUANTH.command"` in the repository root with Python 3.11+. This uses existing local Alpaca paper keys or asks privately in Terminal. Choose optional paid Astra and notification destinations individually. It saves a private environment file and checks the latest completed session before offering Mac login startup. It can submit a new simulated session and send enabled close notifications during that check. No real orders. On Linux the launcher runs in the foreground. For a persistent Linux worker use Compose below.

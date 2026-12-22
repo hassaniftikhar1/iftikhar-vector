@@ -34,3 +34,19 @@ jobs:
         working-directory: frontend
       - run: npx playwright test quanth.spec.ts
         working-directory: frontend
+  windows-paper:
+    runs-on: windows-latest
+    env:
+      PYTHONPATH: backend
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install tzdata
+      - run: python -m unittest discover -s backend/tests -p test_activation.py -v
+      - run: python -m unittest discover -s backend/tests -p test_quanth.py -v
+      - name: Run standalone Windows launcher without keys
+        shell: cmd
+        run: call "QUANTH Windows.cmd" --smoke

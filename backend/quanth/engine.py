@@ -1,3 +1,4 @@
+from contextlib import contextmanager, closing
 import json, os, sqlite3, threading, time, logging, hashlib
 from datetime import datetime
 from pathlib import Path
@@ -131,8 +132,10 @@ class Lab:
             """)
         if self.mode=='demo' and not self.read():
             self.run()
+    @contextmanager
     def db(self):
-        return sqlite3.connect(self.path,timeout=10)
+        with closing(sqlite3.connect(self.path,timeout=10)) as db, db:
+            yield db
     def read(self):
         with self.db() as db:
             row=db.execute('SELECT payload FROM state WHERE id=?',(self.key,)).fetchone()
