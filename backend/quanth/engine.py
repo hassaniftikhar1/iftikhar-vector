@@ -214,7 +214,7 @@ class Lab:
         data=self.read()
         if data:
             d,p=data
-            view.update(source=d['source'],paper=p,retrieved=d.get('retrieved'),research=analysis(d,s,self.fee))
+            view.update(source=d['source'],sparks={k:a[-30:] for k,a in series(d).items()},paper=p,retrieved=d.get('retrieved'),research=analysis(d,s,self.fee))
         return view
     def start(self):
         def loop():
